@@ -102,7 +102,7 @@ async function main() {
         }
         if (!foto) {
             try {
-                const d = await traer(fuente, ancho, alto, null);
+                const d = await traer(fuente, ancho, alto, null, carpeta);
                 const archivo = GLib.build_filenamev([carpeta, `foto-${sello}-${i + 1}-${d.id}.${d.ext ?? 'jpg'}`]);
                 GLib.file_set_contents(archivo, d.bytes.get_data());
                 foto = {archivo, titulo: d.titulo, autor: d.autor, enlace: d.enlace, fuente: d.fuente};

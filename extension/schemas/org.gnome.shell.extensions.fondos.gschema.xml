@@ -9,10 +9,11 @@
       <choices>
         <choice value="ambas"/>
         <choice value="wallhaven"/>
+        <choice value="colecciones"/>
         <choice value="generados"/>
       </choices>
       <default>'ambas'</default>
-      <summary>De dónde salen los fondos: Wallhaven, generados o ambas</summary>
+      <summary>De dónde salen los fondos: Wallhaven, colecciones de GitHub, generados o todas (ambas)</summary>
     </key>
     <key name="ultimo-cambio" type="x">
       <default>0</default>

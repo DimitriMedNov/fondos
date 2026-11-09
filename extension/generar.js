@@ -1,82 +1,15 @@
 // Fondos abstractos dibujados aquí mismo con Cairo (sin internet), a la medida exacta de cada
-// pantalla. Cuatro estilos: ondas en capas, manchas de papel cortado, arcos con relieve y tubos con
-// luz de borde. Cada uno tiene versión oscura y clara (los tubos, solo oscura).
+// pantalla. Todos oscuros. 11 estilos: aquí ondas en capas, manchas de papel cortado, arcos con
+// relieve y tubos con luz de borde; en estilos-luz.js aurora, hilos de seda, esferas y rejilla neón;
+// en estilos-formas.js anillos, dunas y polígonos.
 // Solo usa Cairo y GLib, así que se puede probar fuera de GNOME Shell con `gjs -m`.
 
 import Cairo from 'cairo';
 import GLib from 'gi://GLib';
 
-const azar = lista => lista[Math.floor(Math.random() * lista.length)];
-const entre = (a, b) => a + Math.random() * (b - a);
-const PROB_OSCURO = 0.7; // 7 de cada 10 salen oscuros
-
-// Paletas: fondo + colores de atrás hacia adelante. Pocas tintas por paleta, como en los ejemplos.
-const PALETAS = {
-    oscuro: [
-        {nombre: 'Atardecer', fondo: '#1c1626', colores: ['#241a33', '#3b1f45', '#5e2550', '#8c2f55', '#c2404f', '#e8673f', '#f59e4c']},
-        {nombre: 'Azul eléctrico', fondo: '#06060c', colores: ['#0d0d1f', '#14148a', '#2323e0', '#3d3dff', '#6c5cff']},
-        {nombre: 'Grafito', fondo: '#141416', colores: ['#1b1b1e', '#232327', '#2c2c31', '#36363c', '#424249']},
-        {nombre: 'Brasa', fondo: '#070606', colores: ['#120c0b', '#3a0f0a', '#8a1d10', '#d2401c', '#ff7a3d']},
-        {nombre: 'Océano', fondo: '#04121a', colores: ['#062030', '#0a3346', '#0f4c5c', '#16707a', '#2fa39a', '#7fd1b9']},
-        {nombre: 'Uva', fondo: '#120a1f', colores: ['#1d1033', '#2e1652', '#47207a', '#6a2fa8', '#9a5bd6', '#d6a6ff']},
-    ],
-    claro: [
-        {nombre: 'Papel', fondo: '#f4efe6', colores: ['#e9e1d3', '#d8cdb9', '#1f3d8f', '#2c56c2', '#173072']},
-        {nombre: 'Plata', fondo: '#e9e9ec', colores: ['#dcdce0', '#cfcfd4', '#c2c2c8', '#b3b3ba', '#a3a3ab']},
-        {nombre: 'Durazno', fondo: '#fbe9dc', colores: ['#f8d7c0', '#f4b99a', '#ee9574', '#e06c5a', '#c4475a', '#8e2f5c']},
-        {nombre: 'Menta', fondo: '#e6f4ef', colores: ['#cfeee3', '#a7e0cc', '#6fc7ad', '#3aa58e', '#1e7a6f']},
-        {nombre: 'Lavanda', fondo: '#efeaf8', colores: ['#e0d6f3', '#c9b8ea', '#a993dc', '#8569c8', '#5e44a6']},
-    ],
-};
-
-function rgb(hex) {
-    const n = parseInt(hex.slice(1), 16);
-    return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
-}
-
-function mezclar(a, b, t) {
-    return a.map((v, i) => v + (b[i] - v) * t);
-}
-
-// Color en la posición t (0..1) de la lista de colores.
-function enEscala(colores, t) {
-    const c = colores.map(rgb);
-    const x = Math.min(0.9999, Math.max(0, t)) * (c.length - 1);
-    const i = Math.floor(x);
-    return mezclar(c[i], c[i + 1], x - i);
-}
-
-const aclarar = (c, t) => mezclar(c, [1, 1, 1], t);
-const oscurecer = (c, t) => mezclar(c, [0, 0, 0], t);
-
-// Sombra suave: dibuja la forma en negro en una superficie chica y la estira con filtro gaussiano.
-// Así sale un desenfoque barato sin recorrer píxeles en JavaScript.
-function sombra(cr, w, h, camino, {radio, alfa, dx = 0, dy = 0, color = [0, 0, 0]}) {
-    const f = Math.max(2, radio);
-    const chica = new Cairo.ImageSurface(Cairo.Format.ARGB32, Math.ceil(w / f) + 2, Math.ceil(h / f) + 2);
-    const c = new Cairo.Context(chica);
-    c.scale(1 / f, 1 / f);
-    c.translate(dx, dy);
-    camino(c);
-    c.setSourceRGB(...color);
-    c.fill();
-    c.$dispose();
-    cr.save();
-    cr.scale(f, f);
-    cr.setSourceSurface(chica, 0, 0);
-    cr.getSource().setFilter(Cairo.Filter.GAUSSIAN);
-    cr.paintWithAlpha(alfa);
-    cr.restore();
-    chica.finish();
-}
-
-// Ruido suave: suma de senos con fases al azar (no se repite entre fondos).
-// cerrada: frecuencias enteras, para que una figura cerrada termine donde empieza.
-function onda(n = 3, cerrada = false) {
-    const partes = Array.from({length: n}, (_, i) => ({k: cerrada ? i + 2 : entre(0.6, 1.4) * (i + 1), fase: entre(0, Math.PI * 2), a: 1 / (i + 1)}));
-    const total = partes.reduce((s, p) => s + p.a, 0);
-    return t => partes.reduce((s, p) => s + p.a * Math.sin(p.k * t + p.fase), 0) / total;
-}
+import {PALETAS, aclarar, azar, enEscala, entre, mezclar, onda, oscurecer, rgb, sombra} from './pintura.js';
+import {ESTILOS_LUZ} from './estilos-luz.js';
+import {ESTILOS_FORMAS} from './estilos-formas.js';
 
 // 1. Ondas en capas, como curvas de nivel, del color de atrás al de adelante (ejemplo morado/naranja).
 function ondas(cr, w, h, paleta) {
@@ -304,19 +237,18 @@ function tubos(cr, w, h, paleta, oscuro) {
     }
 }
 
-export const ESTILOS = {ondas, manchas, arcos, tubos};
-const NOMBRES = {ondas: 'Ondas', manchas: 'Manchas', arcos: 'Arcos', tubos: 'Tubos'};
+export const ESTILOS = {ondas, manchas, arcos, tubos, ...ESTILOS_LUZ, ...ESTILOS_FORMAS};
 
-// Dibuja un fondo de ancho × alto píxeles y devuelve {bytes (PNG), titulo, autor, enlace, fuente, id, ext}.
-// estilo y tono son opcionales (al azar si no se dan).
-export function generar(ancho, alto, {estilo, tono} = {}) {
+const nombreBonito = clave => clave[0].toUpperCase() + clave.slice(1);
+
+// Dibuja un fondo oscuro de ancho × alto píxeles y devuelve {bytes (PNG), titulo, autor, enlace,
+// fuente, id, ext}. estilo y paleta (nombre) son opcionales: al azar si no se dan.
+export function generar(ancho, alto, {estilo, paleta: nombrePaleta} = {}) {
     const nombre = estilo ?? azar(Object.keys(ESTILOS));
-    const oscuro = (tono ?? (Math.random() < PROB_OSCURO ? 'oscuro' : 'claro')) === 'oscuro';
-    // Los tubos se ven mejor en oscuro, como el ejemplo.
-    const paleta = azar(PALETAS[oscuro || nombre === 'tubos' ? 'oscuro' : 'claro']);
+    const paleta = PALETAS.find(p => p.nombre === nombrePaleta) ?? azar(PALETAS);
     const sup = new Cairo.ImageSurface(Cairo.Format.RGB24, ancho, alto);
     const cr = new Cairo.Context(sup);
-    ESTILOS[nombre](cr, ancho, alto, paleta, oscuro || nombre === 'tubos');
+    ESTILOS[nombre](cr, ancho, alto, paleta, true);
     cr.$dispose();
     const [fd, temporal] = GLib.file_open_tmp('fondos-XXXXXX.png');
     GLib.close(fd);
@@ -325,6 +257,6 @@ export function generar(ancho, alto, {estilo, tono} = {}) {
     const [, datos] = GLib.file_get_contents(temporal);
     GLib.unlink(temporal);
     const id = `generado-${nombre}-${GLib.uuid_string_random().slice(0, 8)}`;
-    return {bytes: new GLib.Bytes(datos), titulo: `${NOMBRES[nombre]} · ${paleta.nombre}`, autor: 'Generado',
+    return {bytes: new GLib.Bytes(datos), titulo: `${nombreBonito(nombre)} · ${paleta.nombre}`, autor: 'Generado',
         enlace: '', fuente: 'Generado', id, ext: 'png'};
 }

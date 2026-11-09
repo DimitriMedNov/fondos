@@ -1,4 +1,5 @@
-// Fondo del día: cada 30 minutos pone fondos abstractos nuevos (de Wallhaven o dibujados aquí mismo),
+// Fondo del día: cada 30 minutos pone fondos abstractos oscuros nuevos (de Wallhaven, de colecciones de
+// GitHub o dibujados aquí mismo),
 // uno por pantalla y con la forma de cada una (ultrawide, vertical, normal). Se controla desde los
 // Ajustes rápidos (el menú del wifi y la batería): prender o apagar el cambio automático, otro fondo
 // ahora y de dónde salen. El trabajo pesado (bajar, dibujar y recortar) lo hace componer.js aparte.
@@ -19,7 +20,8 @@ const CAMBIAR_CADA = 30 * 60; // s entre un fondo y el siguiente
 const REVISAR_CADA = 60; // s: revisa seguido para no pasarse de los 30 min (también al volver de suspender)
 const PRIMERA_REVISION = 20; // s tras entrar: deja que arranque la red
 const ESPERA_MONITORES = 4; // s: al conectar un monitor llegan varios avisos seguidos
-const FUENTES = [['ambas', 'Wallhaven y generados'], ['wallhaven', 'Solo Wallhaven'], ['generados', 'Solo generados']];
+const FUENTES = [['ambas', 'Todas las fuentes'], ['wallhaven', 'Solo Wallhaven'], ['colecciones', 'Solo colecciones de GitHub'],
+    ['generados', 'Solo generados']];
 
 const ahora = () => Math.floor(GLib.get_real_time() / 1e6); // s
 
@@ -140,7 +142,7 @@ class Interruptor extends QuickMenuToggle {
         }
         for (const f of fotos) {
             const donde = fotos.length > 1 ? `Pantalla ${f.pantalla}${f.vertical ? ' (vertical)' : ''}: ` : '';
-            // Los de Wallhaven abren su página; los generados abren la imagen.
+            // Los de Wallhaven y GitHub abren su página; los generados abren la imagen.
             const item = new PopupMenu.PopupImageMenuItem(`${donde}${f.titulo} · ${f.fuente}`,
                 f.enlace ? 'web-browser-symbolic' : 'image-x-generic-symbolic');
             item.label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
